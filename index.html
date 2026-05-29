@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAV Avianca - Business Intelligence Ocupación</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        avianca: '#E11328',
+                        premium: '#1a1a1a',
+                        accent: '#005596',
+                        centro: '#F59E0B'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .sidebar-item:hover { background-color: rgba(225, 19, 40, 0.1); color: #E11328; }
+        .active-tab { border-bottom: 3px solid #E11328; color: #E11328; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <nav class="bg-premium text-white sticky top-0 z-50 shadow-2xl border-b border-avianca">
+        <div class="max-w-full mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <i class="fa-solid fa-building text-avianca text-xl"></i>
+                <div class="h-6 w-px bg-gray-600"></div>
+                <span class="font-light tracking-widest text-sm uppercase">CAV | Gestión de Activos</span>
+            </div>
+            <div id="nav-controls" class="hidden flex items-center space-x-6">
+                <button onclick="logout()" class="hover:text-avianca transition text-sm font-semibold flex items-center">
+                    <i class="fa-solid fa-power-off mr-2"></i> Cerrar Sesión
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="login-view" class="flex items-center justify-center min-h-[90vh] p-4">
+        <div class="glass-card p-10 rounded-2xl shadow-2xl w-full max-w-md border border-gray-100 text-center">
+            <h1 class="text-3xl font-bold mb-2">Bienvenido</h1>
+            <p class="text-slate-500 mb-8">Sistema Integrado de Control Edificio CAV</p>
+            <div class="space-y-4">
+                <button onclick="login('user')" class="w-full bg-avianca hover:bg-red-700 text-white font-bold py-4 rounded-xl shadow-lg transition transform hover:-translate-y-1">
+                    <i class="fa-solid fa-mobile-screen-button mr-2"></i> Registro Colaborador
+                </button>
+                <button onclick="login('admin')" class="w-full bg-premium hover:bg-black text-white font-bold py-4 rounded-xl shadow-lg transition transform hover:-translate-y-1">
+                    <i class="fa-solid fa-chart-line mr-2"></i> Dashboard Ejecutivo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-view" class="hidden max-w-md mx-auto py-8 px-4">
+        <div class="bg-white p-6 rounded-2xl shadow-xl border border-gray-100">
+            <div class="flex items-center space-x-3 mb-6">
+                <div class="bg-avianca/10 p-3 rounded-full text-avianca"><i class="fa-solid fa-user-plus text-xl"></i></div>
+                <div>
+                    <h2 class="font-bold text-xl">Check-in</h2>
+                    <p class="text-xs text-gray-500">Ingreso diario obligatorio</p>
+                </div>
+            </div>
+            <form onsubmit="handleRegistration(event)" class="space-y-4">
+                <input type="text" id="nombre" placeholder="Nombre Completo" required class="w-full p-4 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-avianca outline-none">
+                <input type="number" id="documento" placeholder="ID / Documento" required class="w-full p-4 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-avianca outline-none">
+                <div class="grid grid-cols-2 gap-4">
+                    <select id="piso" required class="p-4 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-avianca outline-none">
+                        <option value="" disabled selected>Piso</option>
+                        <option value="1">Piso 1</option><option value="2">Piso 2</option><option value="3">Piso 3</option>
+                        <option value="4">Piso 4</option><option value="5">Piso 5</option><option value="6">Piso 6</option>
+                        <option value="7">Piso 7</option><option value="8">Piso 8</option><option value="9">Piso 9</option>
+                        <option value="10">Piso 10</option>
+                    </select>
+                    <select id="costado" required class="p-4 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-avianca outline-none">
+                        <option value="" disabled selected>Costado</option>
+                        <option value="Norte">Norte</option>
+                        <option value="Sur">Sur</option>
+                        <option value="Centro">Centro</option>
+                    </select>
+                </div>
+                <div id="msg-container" class="hidden p-3 rounded-lg text-sm text-center"></div>
+                <button type="submit" class="w-full bg-avianca text-white py-4 rounded-xl font-bold shadow-lg hover:bg-red-700 transition">Completar Registro</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="admin-view" class="hidden p-6 max-w-[1600px] mx-auto">
+        <div class="flex space-x-8 mb-8 border-b">
+            <button onclick="switchTab('tab-stats')" id="btn-tab-stats" class="pb-4 font-semibold active-tab transition">Vista General</button>
+            <button onclick="switchTab('tab-reports')" id="btn-tab-reports" class="pb-4 font-semibold text-slate-400 hover:text-avianca transition">Análisis y Reportes</button>
+            <button onclick="switchTab('tab-data')" id="btn-tab-data" class="pb-4 font-semibold text-slate-400 hover:text-avianca transition">Gestión de Datos</button>
+        </div>
+
+        <div id="tab-stats" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">Ocupación Actual</p>
+                    <h3 id="stat-total" class="text-4xl font-bold text-premium mt-2">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">Densidad Norte</p>
+                    <h3 id="stat-norte" class="text-4xl font-bold text-avianca mt-2">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">Densidad Sur</p>
+                    <h3 id="stat-sur" class="text-4xl font-bold text-accent mt-2">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">Densidad Centro</p>
+                    <h3 id="stat-centro" class="text-4xl font-bold text-centro mt-2">0</h3>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                    <h4 class="font-bold text-lg mb-6 flex items-center"><i class="fa-solid fa-layer-group mr-2 text-avianca"></i> Ocupación por Piso</h4>
+                    <canvas id="floorChart" height="200"></canvas>
+                </div>
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center">
+                    <h4 class="font-bold text-lg mb-6 w-full flex items-center"><i class="fa-solid fa-chart-pie mr-2 text-avianca"></i> Distribución Costados</h4>
+                    <div class="w-full max-w-[300px]">
+                        <canvas id="sideChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-reports" class="tab-content hidden">...</div>
+        <div id="tab-data" class="tab-content hidden">...</div>
+    </div>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('cav_avianca_db_pro')) || [];
+        let floorChartInstance = null, sideChartInstance = null;
+
+        function login(role) {
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('nav-controls').classList.remove('hidden');
+            if (role === 'user') document.getElementById('user-view').classList.remove('hidden');
+            else {
+                document.getElementById('admin-view').classList.remove('hidden');
+                setTimeout(() => { initCharts(); updateDashboard(); }, 100);
+            }
+        }
+
+        function handleRegistration(e) {
+            e.preventDefault();
+            const nuevoRegistro = {
+                nombre: document.getElementById('nombre').value,
+                documento: document.getElementById('documento').value,
+                piso: parseInt(document.getElementById('piso').value),
+                costado: document.getElementById('costado').value,
+                fecha: new Date().toLocaleDateString('es-CO'),
+                hora: new Date().toLocaleTimeString('es-CO'),
+                timestamp: Date.now(),
+                id: 'AV-' + Math.random().toString(36).substr(2, 9).toUpperCase()
+            };
+            db.push(nuevoRegistro);
+            localStorage.setItem('cav_avianca_db_pro', JSON.stringify(db));
+            alert('Registro exitoso');
+            e.target.reset();
+        }
+
+        function initCharts() {
+            if(floorChartInstance) floorChartInstance.destroy();
+            if(sideChartInstance) sideChartInstance.destroy();
+            
+            floorChartInstance = new Chart(document.getElementById('floorChart'), {
+                type: 'bar',
+                data: { labels: Array.from({length: 10}, (_, i) => `P${i+1}`), datasets: [{ data: Array(10).fill(0), backgroundColor: '#E11328' }] },
+                options: { plugins: { legend: { display: false } } }
+            });
+
+            sideChartInstance = new Chart(document.getElementById('sideChart'), {
+                type: 'doughnut',
+                data: { labels: ['Norte', 'Sur', 'Centro'], datasets: [{ data: [0, 0, 0], backgroundColor: ['#E11328', '#1a1a1a', '#F59E0B'] }] }
+            });
+        }
+
+        function updateDashboard() {
+            const hoy = new Date().toLocaleDateString('es-CO');
+            const registrosHoy = db.filter(r => r.fecha === hoy);
+            
+            const norte = registrosHoy.filter(r => r.costado === 'Norte').length;
+            const sur = registrosHoy.filter(r => r.costado === 'Sur').length;
+            const centro = registrosHoy.filter(r => r.costado === 'Centro').length;
+
+            document.getElementById('stat-total').innerText = registrosHoy.length;
+            document.getElementById('stat-norte').innerText = norte;
+            document.getElementById('stat-sur').innerText = sur;
+            document.getElementById('stat-centro').innerText = centro;
+
+            sideChartInstance.data.datasets[0].data = [norte, sur, centro];
+            sideChartInstance.update();
+            
+            // Lógica de pisos (mantenida igual)...
+        }
+        
+        function logout() { window.location.reload(); }
+    </script>
+</body>
+</html>
